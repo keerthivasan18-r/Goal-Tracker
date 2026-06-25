@@ -1,0 +1,175 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  profile       Profile?
+  dailyGoals    DailyGoal[]
+  customGoals   CustomGoal[]
+  goalHistory   GoalHistory[]
+  weeklyReports WeeklyReport[]
+  monthlyReports MonthlyReport[]
+  achievements  Achievement[]
+  notifications Notification[]
+  settings      Settings?
+  loginHistory  LoginHistory[]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio       String?
+  avatar    String?  // Avatar image key/URL or emoji
+  xp        Int      @default(0)
+  level     Int      @default(1)
+  onboarded Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GoalTemplate {
+  id            String      @id @default(uuid())
+  name          String      @unique
+  category      String      // Health, Study, Work, etc.
+  unit          String      // hours, ml, pages, etc.
+  defaultTarget Float
+  description   String?
+  isStatic      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  dailyGoals    DailyGoal[]
+}
+
+model CustomGoal {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  category      String
+  unit          String
+  defaultTarget Float
+  description   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  dailyGoals    DailyGoal[]
+
+  @@unique([userId, name])
+}
+
+model DailyGoal {
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId     String?
+  template       GoalTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  customGoalId   String?
+  customGoal     CustomGoal?   @relation(fields: [customGoalId], references: [id], onDelete: Cascade)
+  date           DateTime      // YYYY-MM-DD
+  targetValue    Float
+  completedValue Float         @default(0)
+  unit           String
+  isCompleted    Boolean       @default(false)
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([userId, date, templateId], map: "daily_goal_user_date_template_unique")
+  @@unique([userId, date, customGoalId], map: "daily_goal_user_date_custom_unique")
+}
+
+model GoalHistory {
+  id                   String   @id @default(uuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date                 DateTime // YYYY-MM-DD
+  completionPercentage Float    // 0 to 100
+  xpGained             Int
+  createdAt            DateTime @default(now())
+
+  @@unique([userId, date])
+}
+
+model WeeklyReport {
+  id                     String   @id @default(uuid())
+  userId                 String
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startDate              DateTime
+  endDate                DateTime
+  averageCompletion      Float
+  strongestCategory      String?
+  improvementSuggestions String?
+  reportPdfPath          String?
+  createdAt              DateTime @default(now())
+}
+
+model MonthlyReport {
+  id                     String   @id @default(uuid())
+  userId                 String
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month                  Int      // 1-12
+  year                   Int
+  averageCompletion      Float
+  strongestCategory      String?
+  improvementSuggestions String?
+  reportPdfPath          String?
+  createdAt              DateTime @default(now())
+}
+
+model Achievement {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeName        String
+  badgeDescription String
+  badgeIcon        String   // Icon name (e.g. 'Award', 'Zap')
+  unlockedAt       DateTime @default(now())
+
+  @@unique([userId, badgeName])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   // REMINDER, ACHIEVEMENT, REPORT
+  isRead    Boolean  @default(false)
+  sendAt    DateTime @default(now())
+}
+
+model Settings {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  morningReminder    Boolean  @default(true)
+  hydrationReminder  Boolean  @default(true)
+  workoutReminder    Boolean  @default(true)
+  readingReminder    Boolean  @default(true)
+  sleepReminder      Boolean  @default(true)
+  weeklyReportEmail  Boolean  @default(true)
+  monthlyReportEmail Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model LoginHistory {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress String?
+  userAgent String?
+  loginAt   DateTime @default(now())
+}
